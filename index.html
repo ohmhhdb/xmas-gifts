@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Christmas Tree & Live Viewer Gifts</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #010205;
+    overflow: hidden;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  }
+  canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 1;
+  }
+
+  .top-title {
+    position: fixed;
+    top: 16px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    z-index: 5;
+    pointer-events: none;
+  }
+  .top-title h1 {
+    margin: 0;
+    font-size: clamp(22px, 4vw, 34px);
+    color: #ffd54f;
+    letter-spacing: 2px;
+    text-shadow: 0 0 18px rgba(255, 200, 60, 0.7);
+  }
+  .top-title p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: rgba(255, 243, 209, 0.75);
+  }
+
+  .top-actions {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 20;
+    display: flex;
+    gap: 8px;
+  }
+  .icon-btn {
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 213, 79, 0.4);
+    background: rgba(10, 14, 24, 0.75);
+    color: #ffe082;
+    font-size: 12px;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    transition: background 0.2s, transform 0.15s;
+  }
+  .icon-btn:hover {
+    background: rgba(255, 213, 79, 0.22);
+    transform: translateY(-1px);
+  }
+
+  .status-badge {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    z-index: 20;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    background: rgba(10, 14, 24, 0.75);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #b0bec5;
+    backdrop-filter: blur(6px);
+  }
+  .status-badge.online { color: #a5d6a7; border-color: rgba(165, 214, 167, 0.45); }
+  .status-badge.error { color: #ffab91; border-color: rgba(255, 171, 145, 0.45); }
+
+  .gifts-shelf {
+    position: fixed;
+    bottom: 92px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(92vw, 780px);
+    min-height: 76px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 14px;
+    z-index: 6;
+    padding: 6px 12px;
+  }
+
+  .gift-item {
+    position: relative;
+    width: 54px;
+    height: 46px;
+    cursor: pointer;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: dropIn 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    user-select: none;
+  }
+  .gift-item:hover { transform: translateY(-8px) scale(1.12); z-index: 10; }
+  .gift-item.updated { animation: pulseBox 0.6s ease; }
+  @keyframes dropIn {
+    0% { transform: translateY(-120px) scale(0.5); opacity: 0; }
+    70% { transform: translateY(6px) scale(1.06); opacity: 1; }
+    100% { transform: translateY(0) scale(1); opacity: 1; }
+  }
+  @keyframes pulseBox {
+    0% { transform: scale(1); }
+    40% { transform: translateY(-12px) scale(1.2); }
+    100% { transform: scale(1); }
+  }
+
+  .gift-item .g-box {
+    position: absolute; bottom: 0; left: 3px; width: 48px; height: 36px;
+    border-radius: 5px; box-shadow: 0 6px 16px rgba(0,0,0,0.7), 0 0 14px rgba(255,255,255,0.12);
+    overflow: hidden;
+  }
+  .gift-item .g-lid {
+    position: absolute; top: 4px; left: 0; width: 54px; height: 12px;
+    border-radius: 4px; box-shadow: 0 3px 8px rgba(0,0,0,0.45);
+  }
+  .gift-item .g-ribbon {
+    position: absolute; left: 50%; transform: translateX(-50%); width: 9px; height: 100%;
+    background: linear-gradient(90deg, #d4af37, #fff1a8, #d4af37);
+  }
+  .gift-item .g-tag {
+    position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%);
+    white-space: nowrap; max-width: 78px; overflow: hidden; text-overflow: ellipsis;
+    font-size: 11px; color: #fff3d1; background: rgba(0,0,0,0.65);
+    padding: 1px 6px; border-radius: 999px; pointer-events: none;
+  }
+
+  .composer-bar {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    width: min(94vw, 640px); display: flex; flex-wrap: wrap; align-items: center;
+    justify-content: center; gap: 8px; padding: 10px 14px; border-radius: 18px;
+    background: rgba(8, 12, 22, 0.85); border: 1px solid rgba(255, 213, 79, 0.35);
+    backdrop-filter: blur(8px); z-index: 15; box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+  }
+  .composer-bar input {
+    flex: 1 1 140px; min-width: 110px; padding: 9px 13px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06);
+    color: #fff8e1; font-size: 14px; outline: none; transition: border-color 0.2s, opacity 0.2s;
+  }
+  .composer-bar input:read-only {
+    opacity: 0.65; cursor: not-allowed; border-color: rgba(255, 213, 79, 0.35);
+  }
+  .composer-bar input#msgInput { flex: 2 1 220px; }
+  .composer-bar input:focus:not(:read-only) { border-color: #ffd54f; }
+  .composer-bar input::placeholder { color: rgba(255, 240, 200, 0.5); }
+
+  .add-btn {
+    padding: 9px 18px; border: none; border-radius: 999px;
+    background: linear-gradient(135deg, #ffd54f, #f59e0b); color: #1a1200;
+    font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(255, 193, 7, 0.35); transition: transform 0.15s;
+  }
+  .add-btn:hover { transform: scale(1.04); }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.65); backdrop-filter: blur(5px);
+    display: flex; align-items: center; justify-content: center; z-index: 30;
+    opacity: 0; visibility: hidden; transition: opacity 0.28s ease, visibility 0.28s ease;
+    padding: 20px;
+  }
+  .modal-backdrop.open { opacity: 1; visibility: visible; }
+  .modal-card {
+    width: min(92vw, 420px); background: linear-gradient(145deg, #161c2d, #0b0e17);
+    border: 1px solid rgba(255, 213, 79, 0.55); border-radius: 20px;
+    padding: 26px 24px 22px; text-align: center; color: #fff8e1;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.8), 0 0 30px rgba(255,213,79,0.2);
+    transform: scale(0.86); transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .modal-backdrop.open .modal-card { transform: scale(1); }
+  .modal-card .m-icon { font-size: 40px; margin-bottom: 8px; }
+  .modal-card .m-msg { font-size: 20px; line-height: 1.5; color: #fff; word-wrap: break-word; margin: 6px 0 14px; }
+  .modal-card .m-from { font-size: 14px; color: #ffd54f; margin-bottom: 18px; }
+  .modal-card .m-note { font-size: 13px; color: #a5d6a7; margin-bottom: 10px; min-height: 18px; }
+  .close-btn {
+    padding: 8px 22px; border-radius: 999px; border: 1px solid rgba(255,213,79,0.5);
+    background: rgba(255,213,79,0.14); color: #ffe082; font-size: 14px; cursor: pointer;
+  }
+  .close-btn:hover { background: rgba(255,213,79,0.28); }
+  .composer-hidden .composer-bar { display: none; }
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<div class="status-badge" id="statusBadge">กำลังเชื่อมต่อ...</div>
+
+<div class="top-title">
+  <h1>Merry Christmas</h1>
+  <p>คนละ 1 กล่อง • ใส่แล้วแก้ไขข้อความของตัวเองได้อย่างเดียว</p>
+</div>
+
+<div class="top-actions">
+  <button class="icon-btn" id="toggleBarBtn">ซ่อนช่องพิมพ์</button>
+  <button class="icon-btn" id="clearGiftsBtn">🔒 ล้างกล่องทั้งหมด</button>
+</div>
+
+<div class="gifts-shelf" id="giftsShelf"></div>
+
+<div class="composer-bar" id="composerBar">
+  <input type="text" id="nameInput" maxlength="24" placeholder="ชื่อของคุณ" />
+  <input type="text" id="msgInput" maxlength="100" placeholder="ข้อความในกล่องของขวัญ..." />
+  <button class="add-btn" id="addGiftBtn">🎁 วางกล่อง</button>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal-card">
+    <div class="m-icon" id="modalIcon">🎁</div>
+    <div class="m-note" id="modalNote"></div>
+    <div class="m-msg" id="modalMsg"></div>
+    <div class="m-from" id="modalFrom"></div>
+    <button class="close-btn" id="closeModalBtn">ปิด</button>
+  </div>
+</div>
+
+<!-- โหลด Firebase Realtime Database SDK -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getDatabase, ref, set, remove, onValue } from "https://xmas-live-gifts-default-rtdb.asia-southeast1.firebasedatabase.app/";
+
+  // ========================================================
+  // 1) ใส่ URL ของ Firebase Realtime Database ของคุณตรงนี้
+  const DATABASE_URL = "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com";
+  // 2) เปลี่ยนรหัสผ่านเจ้าของสำหรับล้างกล่องทั้งหมด
+  const OWNER_PIN = "1234";
+  // ========================================================
+
+  const statusBadge = document.getElementById('statusBadge');
+  const giftsShelf = document.getElementById('giftsShelf');
+  const nameInput = document.getElementById('nameInput');
+  const msgInput = document.getElementById('msgInput');
+  const addGiftBtn = document.getElementById('addGiftBtn');
+  const toggleBarBtn = document.getElementById('toggleBarBtn');
+  const clearGiftsBtn = document.getElementById('clearGiftsBtn');
+  const modalBackdrop = document.getElementById('modalBackdrop');
+  const modalIcon = document.getElementById('modalIcon');
+  const modalNote = document.getElementById('modalNote');
+  const modalMsg = document.getElementById('modalMsg');
+  const modalFrom = document.getElementById('modalFrom');
+  const closeModalBtn = document.getElementById('closeModalBtn');
+
+  const BOX_COLORS = [
+    { body: 'linear-gradient(135deg,#c62828,#8e0000)', lid: 'linear-gradient(135deg,#e53935,#ab000d)' },
+    { body: 'linear-gradient(135deg,#1b5e20,#0d3b12)', lid: 'linear-gradient(135deg,#2e7d32,#1b5e20)' },
+    { body: 'linear-gradient(135deg,#1565c0,#0d3b75)', lid: 'linear-gradient(135deg,#1e88e5,#1565c0)' },
+    { body: 'linear-gradient(135deg,#ad1457,#6a0036)', lid: 'linear-gradient(135deg,#d81b60,#880e4f)' },
+    { body: 'linear-gradient(135deg,#6a1b9a,#38006b)', lid: 'linear-gradient(135deg,#8e24aa,#5c007a)' }
+  ];
+
+  // สร้างรหัสประจำเครื่อง (1 เครื่อง = 1 กล่อง, แก้ไขข้อความเดิมได้ตลอด)
+  let myDeviceId = localStorage.getItem('xmas_device_id');
+  if (!myDeviceId) {
+    myDeviceId = 'u_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    localStorage.setItem('xmas_device_id', myDeviceId);
+  }
+
+  let giftsMap = {};
+
+  const app = initializeApp({ databaseURL: DATABASE_URL });
+  const db = getDatabase(app);
+  const giftsRef = ref(db, 'xmas_gifts');
+
+  function syncComposer() {
+    const myBox = giftsMap[myDeviceId];
+    if (myBox) {
+      nameInput.value = myBox.name;
+      nameInput.readOnly = true;
+      msgInput.placeholder = 'แก้ไขข้อความในกล่องของคุณ...';
+      addGiftBtn.textContent = '✏️ แก้ไขข้อความ';
+    } else {
+      nameInput.readOnly = false;
+      msgInput.placeholder = 'ข้อความในกล่องของขวัญ...';
+      addGiftBtn.textContent = '🎁 วางกล่อง';
+    }
+  }
+
+  function openModal(gift, note = '', icon = '🎁') {
+    modalIcon.textContent = icon;
+    modalNote.textContent = note;
+    modalMsg.textContent = gift.msg;
+    modalFrom.textContent = `— จาก: ${gift.name}`;
+    modalBackdrop.classList.add('open');
+  }
+
+  function renderGifts(highlightId = '') {
+    giftsShelf.innerHTML = '';
+    const list = Object.entries(giftsMap)
+      .map(([id, g]) => ({ id, ...g }))
+      .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+
+    list.forEach(gift => {
+      const color = BOX_COLORS[(gift.colorIdx || 0) % BOX_COLORS.length];
+      const el = document.createElement('div');
+      el.className = 'gift-item';
+      if (highlightId && gift.id === highlightId) el.classList.add('updated');
+      el.innerHTML = `
+        <div class="g-box" style="background:${color.body}"><div class="g-ribbon"></div></div>
+        <div class="g-lid" style="background:${color.lid}"><div class="g-ribbon"></div></div>
+        <div class="g-tag">${gift.name}</div>
+      `;
+      el.addEventListener('click', () => openModal(gift, '', '🎁'));
+      giftsShelf.appendChild(el);
+    });
+  }
+
+  // รับข้อมูลเรียลไทม์จากทุกคน
+  onValue(giftsRef, (snapshot) => {
+    giftsMap = snapshot.val() || {};
+    statusBadge.textContent = `🟢 ออนไลน์ (${Object.keys(giftsMap).length} กล่อง)`;
+    statusBadge.className = 'status-badge online';
+    renderGifts();
+    syncComposer();
+  }, (err) => {
+    console.error(err);
+    statusBadge.textContent = '🔴 ยังไม่ได้ตั้งค่า Database URL';
+    statusBadge.className = 'status-badge error';
+  });
+
+  async function submitGift() {
+    const msg = msgInput.value.trim();
+    const existing = giftsMap[myDeviceId];
+
+    if (existing) {
+      if (!msg) { msgInput.focus(); return; }
+      const updated = { ...existing, msg };
+      await set(ref(db, `xmas_gifts/${myDeviceId}`), updated);
+      msgInput.value = '';
+      openModal(updated, '✨ แก้ไขข้อความในกล่องของคุณเรียบร้อยแล้ว', '✏️');
+      return;
+    }
+
+    const name = nameInput.value.trim();
+    if (!name) { nameInput.focus(); return; }
+    if (!msg) { msgInput.focus(); return; }
+
+    const newGift = {
+      name,
+      msg,
+      colorIdx: Math.floor(Math.random() * BOX_COLORS.length),
+      createdAt: Date.now()
+    };
+    await set(ref(db, `xmas_gifts/${myDeviceId}`), newGift);
+    msgInput.value = '';
+    openModal(newGift, '🎁 วางกล่องเรียบร้อย! (ต่อไปจะแก้ไขข้อความได้อย่างเดียว)', '🎁');
+  }
+
+  addGiftBtn.addEventListener('click', submitGift);
+  [nameInput, msgInput].forEach(el => {
+    el.addEventListener('keydown', e => {
+      if (e.key === 'Enter') submitGift();
+    });
+  });
+
+  closeModalBtn.addEventListener('click', () => modalBackdrop.classList.remove('open'));
+  modalBackdrop.addEventListener('click', e => {
+    if (e.target === modalBackdrop) modalBackdrop.classList.remove('open');
+  });
+
+  toggleBarBtn.addEventListener('click', () => {
+    document.body.classList.toggle('composer-hidden');
+    toggleBarBtn.textContent = document.body.classList.contains('composer-hidden')
+      ? 'แสดงช่องพิมพ์' : 'ซ่อนช่องพิมพ์';
+  });
+
+  // เฉพาะเจ้าของที่รู้รหัสผ่านเท่านั้นที่ล้างกล่องทั้งหมดได้
+  clearGiftsBtn.addEventListener('click', async () => {
+    const pin = prompt('กรอกรหัสผ่านเจ้าของเพื่อล้างกล่องทั้งหมด:');
+    if (pin === null) return;
+    if (pin !== OWNER_PIN) {
+      alert('รหัสผ่านไม่ถูกต้อง! เฉพาะเจ้าของเท่านั้นที่ลบได้');
+      return;
+    }
+    if (confirm('ยืนยันการล้างกล่องของขวัญทั้งหมดของทุกคนใช่ไหม?')) {
+      await remove(giftsRef);
+      nameInput.value = '';
+      msgInput.value = '';
+    }
+  });
+</script>
+
+<!-- WebGL ต้นคริสต์มาสอนุภาค (กล้องนิ่งสนิท) -->
+<script>
+{
+  const cv = document.getElementById('c');
+  const gl = cv.getContext('webgl', { antialias: true, alpha: false });
+  if (gl) {
+    let seed = 2026;
+    const R = () => {
+      seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    const S = [], L = [], G = [];
+    const pt = (p, c, s, a = 1, b = 0) => S.push(p[0], p[1], p[2], c[0], c[1], c[2], a, s, R(), b);
+    const gp = (p, c, s, a = 0.5, b = 0) => G.push(p[0], p[1], p[2], c[0], c[1], c[2], a, s, R(), b);
+    const ln = (p, q, c, a = 0.5, b = 0) => {
+      const ph = R();
+      L.push(p[0], p[1], p[2], c[0], c[1], c[2], a, 1, ph, b, q[0], q[1], q[2], c[0], c[1], c[2], a, 1, ph, b);
+    };
+
+    const GROUND = -1.25, TOP_Y = 1.32, TREE_H = TOP_Y - GROUND - 0.35;
+    const PINE_DARK = [0.02, 0.16, 0.08], PINE_MID = [0.06, 0.42, 0.20], PINE_TIP = [0.28, 0.72, 0.42];
+    const TRUNK_C1 = [0.22, 0.11, 0.06], TRUNK_C2 = [0.38, 0.20, 0.10];
+    const GOLD = [1.0, 0.84, 0.30], WARM = [1.0, 0.92, 0.65];
+    const ORNAMENT_COLORS = [[1,0.18,0.22],[1,0.82,0.2],[0.25,0.72,1],[1,0.45,0.72],[0.95,0.98,1]];
+
+    for (let i = 0; i < 1800; i++) {
+      const t = R(), y = GROUND + t * 0.45, a = R() * 6.2832, r = 0.095 + (1 - t) * 0.03 + R() * 0.015;
+      pt([Math.cos(a) * r, y, Math.sin(a) * r], mix(TRUNK_C1, TRUNK_C2, R()), 2.1, 1, t * 0.4);
+    }
+    const LAYERS = 16;
+    for (let l = 0; l < LAYERS; l++) {
+      const f = l / (LAYERS - 1), yBase = GROUND + 0.35 + f * TREE_H, maxR = (1 - f * 0.90) * 1.12;
+      const ptsInLayer = Math.round(900 + (1 - f) * 1500);
+      for (let i = 0; i < ptsInLayer; i++) {
+        const a = R() * 6.2832;
+        const branchWave = 0.78 + 0.22 * Math.cos(a * (6 + Math.floor((1 - f) * 5)) + l * 1.7);
+        const radF = Math.pow(R(), 0.65), r = maxR * radF * branchWave;
+        const droop = Math.pow(radF, 1.8) * 0.14 * (1 - f * 0.5);
+        const y = yBase + (R() - 0.5) * 0.08 * (1 - f * 0.4) - droop;
+        let col = mix(PINE_DARK, PINE_MID, radF);
+        if (radF > 0.78) col = mix(col, PINE_TIP, (radF - 0.78) * 3.5);
+        if (radF > 0.86 && R() < 0.18) col = [0.85, 0.92, 1.0];
+        pt([Math.cos(a) * r, y, Math.sin(a) * r], col, 2.0 + R() * 0.8, 0.95, 0.1 + f * 1.8);
+      }
+    }
+    let prevRib = null;
+    for (let i = 0; i <= 400; i++) {
+      const t = i / 400, y = GROUND + 0.38 + t * (TREE_H - 0.02), r = (1 - t * 0.92) * 1.15, a = t * Math.PI * 12;
+      const p = [Math.cos(a) * r, y, Math.sin(a) * r], b = 1.2 + t * 1.5;
+      if (prevRib) ln(prevRib, p, GOLD, 0.55, b);
+      pt(p, WARM, 2.4, 1, b);
+      if (i % 5 === 0) gp(p, GOLD, 22, 0.18, b);
+      prevRib = p;
+    }
+    for (let i = 0; i < 160; i++) {
+      const f = Math.pow(R(), 0.9), y = GROUND + 0.38 + f * (TREE_H - 0.08), r = (1 - f * 0.88) * 1.10 * (0.85 + R() * 0.22);
+      const a = R() * 6.2832, p = [Math.cos(a) * r, y, Math.sin(a) * r];
+      const col = ORNAMENT_COLORS[Math.floor(R() * ORNAMENT_COLORS.length)], b = 1.8 + R() * 1.6;
+      pt(p, col, 4.8 + R() * 2.5, -2, b); gp(p, col, 28 + R() * 16, 0.22, b);
+    }
+    const STAR_CENTER = [0, TOP_Y + 0.05, 0];
+    gp(STAR_CENTER, GOLD, 160, 0.45, 2.6); gp(STAR_CENTER, WARM, 70, 0.7, 2.6);
+    for (let s = 0; s < 5; s++) {
+      const a1 = s * (Math.PI * 2 / 5) - Math.PI / 2, a2 = a1 + Math.PI / 5, prevA = a1 - Math.PI / 5;
+      const outer = [Math.cos(a1) * 0.18, STAR_CENTER[1] + Math.sin(a1) * 0.18, 0];
+      const inner = [Math.cos(a2) * 0.075, STAR_CENTER[1] + Math.sin(a2) * 0.075, 0];
+      const prevInner = [Math.cos(prevA) * 0.075, STAR_CENTER[1] + Math.sin(prevA) * 0.075, 0];
+      ln(prevInner, outer, WARM, 0.9, 2.6); ln(outer, inner, WARM, 0.9, 2.6);
+      for (let j = 0; j < 28; j++) { const t = R(); pt(mix(STAR_CENTER, outer, t), mix(WARM, GOLD, t), 2.5, 1, 2.6); }
+    }
+    for (let i = 0; i < 6000; i++) {
+      const r = Math.pow(R(), 0.6) * 2.8, a = R() * 6.2832, fade = Math.exp(-r * 0.45);
+      pt([Math.cos(a) * r, GROUND, Math.sin(a) * r * 0.85], mix([0.15, 0.22, 0.35], [0.85, 0.92, 1.0], fade * R()), 1.4 + R() * 0.8, 0.75 * fade + 0.15, R() * 0.5);
+    }
+    for (let i = 0; i < 260; i++) {
+      pt([(R() - 0.5) * 4.2, GROUND + R() * 3.4, (R() - 0.5) * 3.2], [0.92, 0.96, 1.0], 2.0 + R() * 2.0, -1, 0);
+    }
+
+    const vs = `
+      attribute vec3 aP; attribute vec4 aC; attribute vec2 aS; attribute float aB;
+      uniform float uT, uAsp, uDpr, uF; varying vec4 vC;
+      const float GROUND = -1.25;
+      void main() {
+        vec3 p = aP; float al = aC.a; float tw = 0.88 + 0.12 * sin(uT * 1.8 + aS.y * 6.283);
+        if (al < -0.5 && al > -1.5) {
+          al = 0.85; float sp = 0.14 + 0.18 * fract(aS.y * 9.17);
+          p.y = GROUND + mod(p.y - GROUND - uT * sp, 3.4);
+          p.x += sin(uT * 0.8 + aS.y * 25.0) * 0.12; p.z += cos(uT * 0.6 + aS.y * 17.0) * 0.08;
+        } else if (al <= -1.5) { al = 1.0; tw = 0.45 + 0.55 * sin(uT * 3.2 + aS.y * 40.0); }
+        else { float h = max(p.y - GROUND, 0.0); p.x += sin(uT * 0.9 + p.y * 1.5) * 0.008 * h; }
+        p.y += 0.25; float cp = cos(0.06), sp = sin(0.06);
+        p = vec3(p.x, cp * p.y - sp * p.z, sp * p.y + cp * p.z);
+        float w = p.z + 3.8; float zn = clamp((w - 1.0) / 6.0, 0.0, 1.0) * 2.0 - 1.0;
+        gl_Position = vec4(p.x * uF / uAsp, p.y * uF, zn * w, w);
+        float g = clamp((uT - aB) / 0.6, 0.0, 1.0);
+        gl_PointSize = aS.x * uDpr * 3.3 / w * g * (1.0 + 0.4 * sin(g * 3.1416));
+        float fog = clamp(1.3 - (w - 3.8) * 0.25, 0.45, 1.0);
+        vC = vec4(aC.rgb * fog, al * tw * g);
+      }
+    `;
+    const fs = `
+      precision mediump float; varying vec4 vC; uniform float uPt;
+      void main() {
+        float a = 1.0;
+        if (uPt > 1.5) { float d = length(gl_PointCoord - 0.5); a = max(0.0, 1.0 - d * 2.0); a *= a; }
+        else if (uPt > 0.5) { float d = length(gl_PointCoord - 0.5); if (d > 0.5) discard; a = smoothstep(0.5, 0.25, d); }
+        if (vC.a < 0.004) discard; gl_FragColor = vec4(vC.rgb, vC.a * a);
+      }
+    `;
+    const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
+    const pg = gl.createProgram();
+    gl.attachShader(pg, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pg, sh(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(pg); gl.useProgram(pg);
+    const U = {}; ['uT','uAsp','uDpr','uF','uPt'].forEach(k => (U[k] = gl.getUniformLocation(pg, k)));
+    const A = { P: gl.getAttribLocation(pg,'aP'), C: gl.getAttribLocation(pg,'aC'), S: gl.getAttribLocation(pg,'aS'), B: gl.getAttribLocation(pg,'aB') };
+    const mk = data => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return b; };
+    const bind = b => {
+      gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.enableVertexAttribArray(A.P); gl.vertexAttribPointer(A.P, 3, gl.FLOAT, false, 40, 0);
+      gl.enableVertexAttribArray(A.C); gl.vertexAttribPointer(A.C, 4, gl.FLOAT, false, 40, 12);
+      gl.enableVertexAttribArray(A.S); gl.vertexAttribPointer(A.S, 2, gl.FLOAT, false, 40, 28);
+      gl.enableVertexAttribArray(A.B); gl.vertexAttribPointer(A.B, 1, gl.FLOAT, false, 40, 36);
+    };
+    const bS = mk(new Float32Array(S)), nS = S.length / 10;
+    const bL = mk(new Float32Array(L)), nL = L.length / 10;
+    const bG = mk(new Float32Array(G)), nG = G.length / 10;
+    const resize = () => {
+      const d = Math.min(devicePixelRatio || 1, 2);
+      cv.width = innerWidth * d; cv.height = innerHeight * d;
+      gl.viewport(0, 0, cv.width, cv.height); gl.uniform1f(U.uDpr, d);
+    };
+    addEventListener('resize', resize); resize();
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND);
+    let t = 0, last = performance.now();
+    function frame(now) {
+      t += Math.min(0.05, (now - last) / 1000); last = now;
+      const asp = cv.width / cv.height;
+      gl.uniform1f(U.uT, t); gl.uniform1f(U.uAsp, asp); gl.uniform1f(U.uF, Math.min(2.4, 3.9 * asp / 1.4));
+      gl.clearColor(0.004, 0.008, 0.02, 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(U.uPt, 1); bind(bS); gl.drawArrays(gl.POINTS, 0, nS);
+      gl.depthMask(false); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.uniform1f(U.uPt, 0); bind(bL); gl.drawArrays(gl.LINES, 0, nL);
+      gl.uniform1f(U.uPt, 2); bind(bG); gl.drawArrays(gl.POINTS, 0, nG);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+}
+</script>
+</body>
+</html>
