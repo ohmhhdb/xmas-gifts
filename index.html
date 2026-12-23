@@ -233,11 +233,9 @@
 <!-- โหลด Firebase Realtime Database SDK -->
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-  import { getDatabase, ref, set, remove, onValue } from "https://xmas-live-gifts-default-rtdb.asia-southeast1.firebasedatabase.app/";
+  import { getDatabase, ref, set, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-  // ========================================================
-  // 1) ใส่ URL ของ Firebase Realtime Database ของคุณตรงนี้
-  const DATABASE_URL = "https://xmas-live-gifts-default-rtdb.asia-southeast1.firebasedatabase.app/";
+  const DATABASE_URL = "https://xmas-live-gifts-default-rtdb.asia-southeast1.firebasedatabase.app";
   // 2) เปลี่ยนรหัสผ่านเจ้าของสำหรับล้างกล่องทั้งหมด
   const OWNER_PIN = "170553";
   // ========================================================
